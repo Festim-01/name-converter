@@ -48,7 +48,7 @@
 
   <label for="circuits">Circuit names (one per line)</label>
   <textarea id="circuits" placeholder="TX/VLXP/601760/001/WINW/&#10;TX/VLXP/601760/002/WINW/"></textarea>
-  <div class="hint">Press Enter to convert, Shift+Enter for a new line.</div>
+  <div class="hint">Press Enter to convert, Shift+Enter for a new line. Anything after the circuit (like ", Issue 2 (Order: …)") is removed.</div>
 
   <label for="date">Test date (set to today automatically)</label>
   <div class="row">
@@ -84,9 +84,19 @@
     if ($("results").style.display === "block") convert();
   }
 
+  // Keep only the circuit: "KY/VLXP/174889/001/WINW/ , Issue 2 (Order: X)" -> "KY/VLXP/174889/001/WINW/"
+  const cleanCircuit = line => line.trim().split(/[\s,]+/)[0];
+
+  // Rewrite the box so it shows only the circuits, one per line
+  function tidyInput() {
+    const box = $("circuits");
+    const cleaned = box.value.split("\n").map(cleanCircuit).filter(Boolean).join("\n");
+    if (cleaned !== box.value.trim()) box.value = cleaned;
+  }
+
   // "TX/VLXP/549605/001/WINW/" -> "TX.VLXP.549605.001.WINW.RFC2544.01.14.2026.txt"
   function toFilename(circuit, isoDate) {
-    const parts = circuit.replace(/\s+/g, "").split(/[\/.]+/).filter(Boolean);
+    const parts = cleanCircuit(circuit).split(/[\/.]+/).filter(Boolean);
     const name = parts.join(".");
     if (!isoDate) return `${name}.RFC2544.txt`;
     const [y, m, d] = isoDate.split("-");
@@ -111,6 +121,7 @@
 
   function convert() {
     syncToday();
+    tidyInput();
     const circuits = $("circuits").value.split("\n").map(s => s.trim()).filter(Boolean);
     const list = $("lines");
     list.innerHTML = "";
@@ -147,6 +158,7 @@
     const all = [...document.querySelectorAll("#lines code")].map(c => c.textContent).join("\n");
     copy(all, e.target);
   };
+  $("circuits").addEventListener("paste", () => setTimeout(tidyInput, 0));
   $("circuits").addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); convert(); }
   });
