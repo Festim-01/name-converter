@@ -158,7 +158,18 @@
     const all = [...document.querySelectorAll("#lines code")].map(c => c.textContent).join("\n");
     copy(all, e.target);
   };
-  $("circuits").addEventListener("paste", () => setTimeout(tidyInput, 0));
+  // Clean pasted text before it lands in the box, so there's no flicker
+  $("circuits").addEventListener("paste", e => {
+    const raw = (e.clipboardData || window.clipboardData)?.getData("text");
+    if (raw == null) return;
+    const cleaned = raw.split(/\r?\n/).map(cleanCircuit).filter(Boolean).join("\n");
+    if (cleaned === raw) return;
+    e.preventDefault();
+    const box = e.target;
+    if (!document.execCommand("insertText", false, cleaned)) {
+      box.setRangeText(cleaned, box.selectionStart, box.selectionEnd, "end");
+    }
+  });
   $("circuits").addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); convert(); }
   });
