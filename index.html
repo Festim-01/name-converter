@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circuit Name Converter</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23059669'/><path d='M8 16h5l3-6 3 12 3-6h2' stroke='white' stroke-width='2.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<style>
+  :root { --green:#059669; --green-dark:#047857; --bg:#f1f5f9; --line:#d1d5db; --text:#1e293b; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:40px 16px; background:var(--bg); color:var(--text);
+         font-family:"Segoe UI", system-ui, -apple-system, sans-serif; }
+  .card { max-width:720px; margin:0 auto; background:#fff; padding:30px; border-radius:16px;
+          box-shadow:0 10px 30px rgba(0,0,0,.08); }
+  h1 { margin:0 0 6px; text-align:center; font-size:1.5rem; }
+  .sub { margin:0 0 24px; text-align:center; color:#64748b; font-size:.9rem; }
+  label { display:block; font-weight:600; margin:16px 0 6px; }
+  textarea, input[type=date] { width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:8px;
+          background:#f9fafb; font:inherit; font-size:.95rem; color:#111; }
+  textarea { min-height:140px; resize:vertical; font-family:ui-monospace, Menlo, Consolas, monospace; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .row input[type=date] { width:180px; }
+  button { border:0; border-radius:8px; padding:9px 16px; cursor:pointer; font:inherit; font-size:.9rem;
+           font-weight:600; color:#fff; background:var(--green); transition:background .2s; }
+  button:hover { background:var(--green-dark); }
+  button.ghost { background:#e2e8f0; color:var(--text); }
+  button.ghost:hover { background:#cbd5e1; }
+  button.small { padding:6px 12px; font-size:.8rem; }
+  .hint { color:#64748b; font-size:.8rem; margin-top:6px; }
+  #results { margin-top:22px; display:none; }
+  .results-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .results-head label { margin:0; }
+  .line { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+  .line code { flex:1; padding:8px 10px; background:var(--bg); border:1px solid #e5e7eb; border-radius:6px;
+               font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.85rem; word-break:break-all; }
+  .copied { background:var(--green-dark) !important; }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Circuit Name Converter</h1>
+  <p class="sub">Turns circuit names into RFC2544 test-result filenames</p>
+
+  <label for="circuits">Circuit names (one per line)</label>
+  <textarea id="circuits" placeholder="TX/VLXP/601760/001/WINW/&#10;TX/VLXP/601760/002/WINW/"></textarea>
+  <div class="hint">Press Enter to convert, Shift+Enter for a new line.</div>
+
+  <label for="date">Test date (defaults to today)</label>
+  <div class="row">
+    <input type="date" id="date">
+    <button id="convert">Convert with Date</button>
+    <button id="clear" class="ghost">Clear</button>
+  </div>
+
+  <section id="results">
+    <div class="results-head">
+      <label>Result</label>
+      <button id="copyAll" class="small">Copy all</button>
+    </div>
+    <div id="lines"></div>
+  </section>
+</main>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  // Today's date in local time, as YYYY-MM-DD for the date input
+  function todayISO() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  $("date").value = todayISO();
+
+  // "TX/VLXP/549605/001/WINW/" -> "TX.VLXP.549605.001.WINW.RFC2544.01.14.2026.txt"
+  function toFilename(circuit, isoDate) {
+    const parts = circuit.replace(/\s+/g, "").split(/[\/.]+/).filter(Boolean);
+    const name = parts.join(".");
+    if (!isoDate) return `${name}.RFC2544.txt`;
+    const [y, m, d] = isoDate.split("-");
+    return `${name}.RFC2544.${m}.${d}.${y}.txt`;
+  }
+
+  function flash(btn, text) {
+    const old = btn.textContent;
+    btn.textContent = text; btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = old; btn.classList.remove("copied"); }, 1200);
+  }
+
+  async function copy(text, btn) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const t = document.createElement("textarea");
+      t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand("copy"); t.remove();
+    }
+    flash(btn, "Copied!");
+  }
+
+  function convert() {
+    const circuits = $("circuits").value.split("\n").map(s => s.trim()).filter(Boolean);
+    const list = $("lines");
+    list.innerHTML = "";
+    if (!circuits.length) { $("results").style.display = "none"; return; }
+
+    circuits.forEach(c => {
+      const row = document.createElement("div");
+      row.className = "line";
+      const code = document.createElement("code");
+      code.textContent = toFilename(c, $("date").value);
+      const btn = document.createElement("button");
+      btn.className = "small";
+      btn.textContent = "Copy";
+      btn.onclick = () => copy(code.textContent, btn);
+      row.append(code, btn);
+      list.appendChild(row);
+    });
+    $("results").style.display = "block";
+  }
+
+  $("convert").onclick = convert;
+  $("date").onchange = () => { if ($("results").style.display === "block") convert(); };
+  $("clear").onclick = () => { $("circuits").value = ""; convert(); $("circuits").focus(); };
+  $("copyAll").onclick = e => {
+    const all = [...document.querySelectorAll("#lines code")].map(c => c.textContent).join("\n");
+    copy(all, e.target);
+  };
+  $("circuits").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); convert(); }
+  });
+</script>
+</body>
+</html>
